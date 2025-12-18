@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Upload Master</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        background: #f4f7f6;
+        display: flex;
+        justify-content: center;
+        padding: 50px;
+      }
+      .container {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        width: 600px;
+      }
+
+      h2 {
+        color: #333;
+        margin-top: 0;
+      }
+
+      /* Khu vực upload */
+      .upload-area {
+        border: 2px dashed #ccc;
+        padding: 40px;
+        text-align: center;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        cursor: pointer;
+        transition: 0.3s;
+      }
+      .upload-area:hover {
+        border-color: #007bff;
+        background: #f0f8ff;
+      }
+
+      /* Khu vực kết quả (ẩn đi lúc đầu) */
+      #result-section {
+        display: none;
+        margin-top: 20px;
+        border-top: 1px solid #eee;
+        padding-top: 20px;
+      }
+
+      .preview-box {
+        text-align: center;
+        margin-bottom: 20px;
+      }
+      .preview-media {
+        max-width: 100%;
+        max-height: 200px;
+        border-radius: 5px;
+        border: 1px solid #ddd;
+      }
+
+      .link-group {
+        margin-bottom: 15px;
+      }
+      .link-group label {
+        display: block;
+        font-weight: bold;
+        color: #666;
+        margin-bottom: 5px;
+        font-size: 14px;
+      }
+
+      .input-wrapper {
+        display: flex;
+        gap: 10px;
+      }
+      input[type="text"] {
+        flex: 1;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        color: #555;
+        background: #fafafa;
+      }
+
+      .btn-copy {
+        background: #5a55e9;
+        color: white;
+        border: none;
+        padding: 0 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+      .btn-copy:active {
+        transform: scale(0.98);
+      }
+
+      .btn-reset {
+        background: #dc3545;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 5px;
+        float: right;
+        cursor: pointer;
+        margin-bottom: 10px;
+      }
+
+      .clearfix::after {
+        content: "";
+        clear: both;
+        display: table;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Upload File (Ảnh, Video, Nhạc)</h2>
+
+      <div
+        class="upload-area"
+        onclick="document.getElementById('fileInput').click()"
+      >
+        <p>Nhấp vào đây để chọn file</p>
+        <input type="file" id="fileInput" hidden onchange="uploadFile()" />
+      </div>
+
+      <div id="result-section">
+        <div class="clearfix">
+          <button class="btn-reset" onclick="resetPage()">Xóa lịch sử</button>
+        </div>
+
+        <div class="preview-box" id="previewContainer"></div>
+
+        <div class="link-group">
+          <label>Link Xem / Link Trực tiếp:</label>
+          <div class="input-wrapper">
+            <input type="text" id="linkDirect" readonly />
+            <button class="btn-copy" onclick="copyToClipboard('linkDirect')">
+              Copy
+            </button>
+          </div>
+        </div>
+
+        <div class="link-group">
+          <label>Mã HTML:</label>
+          <div class="input-wrapper">
+            <input type="text" id="linkHTML" readonly />
+            <button class="btn-copy" onclick="copyToClipboard('linkHTML')">
+              Copy
+            </button>
+          </div>
+        </div>
+
+        <div class="link-group">
+          <label>Mã Markdown (Forum/Github):</label>
+          <div class="input-wrapper">
+            <input type="text" id="linkMarkdown" readonly />
+            <button class="btn-copy" onclick="copyToClipboard('linkMarkdown')">
+              Copy
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function uploadFile() {
+        const fileInput = document.getElementById("fileInput");
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append("myFile", file);
+
+        try {
+          // Gửi file lên server backend
+          const response = await fetch("http://localhost:3000/upload", {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            showResult(data);
+          } else {
+            alert("Lỗi upload!");
+          }
+        } catch (error) {
+          console.error(error);
+          alert("Không kết nối được server!");
+        }
+      }
+
+      function showResult(data) {
+        document.getElementById("result-section").style.display = "block";
+        document.querySelector(".upload-area").style.display = "none";
+
+        const url = data.url;
+        const type = data.mimetype; // ví dụ: image/png, video/mp4, audio/mpeg
+
+        // 1. Xử lý Preview
+        const previewContainer = document.getElementById("previewContainer");
+        previewContainer.innerHTML = "";
+
+        if (type.startsWith("image/")) {
+          previewContainer.innerHTML = `<img src="${url}" class="preview-media">`;
+        } else if (type.startsWith("video/")) {
+          previewContainer.innerHTML = `<video src="${url}" controls class="preview-media"></video>`;
+        } else if (type.startsWith("audio/")) {
+          previewContainer.innerHTML = `<audio src="${url}" controls class="preview-media"></audio>`;
+        } else {
+          previewContainer.innerHTML = `<p>Đã upload file: ${data.originalName}</p>`;
+        }
+
+        // 2. Điền Link vào ô Input
+        document.getElementById("linkDirect").value = url;
+
+        // 3. Tạo mã HTML tự động dựa trên loại file
+        let htmlCode = "";
+        if (type.startsWith("image/")) {
+          htmlCode = `<img src="${url}" alt="image">`;
+        } else if (type.startsWith("video/")) {
+          htmlCode = `<video src="${url}" controls></video>`;
+        } else if (type.startsWith("audio/")) {
+          htmlCode = `<audio src="${url}" controls></audio>`;
+        } else {
+          htmlCode = `<a href="${url}">Tải xuống file</a>`;
+        }
+        document.getElementById("linkHTML").value = htmlCode;
+
+        // 4. Tạo mã Markdown
+        // Markdown thường dùng cho ảnh, video/audio ít hỗ trợ direct play trong markdown chuẩn
+        document.getElementById(
+          "linkMarkdown"
+        ).value = `![Uploaded Media](${url})`;
+      }
+
+      function copyToClipboard(elementId) {
+        const copyText = document.getElementById(elementId);
+        copyText.select();
+        document.execCommand("copy");
+        alert("Đã copy: " + copyText.value);
+      }
+
+      function resetPage() {
+        document.getElementById("fileInput").value = "";
+        document.getElementById("result-section").style.display = "none";
+        document.querySelector(".upload-area").style.display = "block";
+      }
+    </script>
+  </body>
+</html>
